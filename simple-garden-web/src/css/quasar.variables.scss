@@ -1,25 +1,22 @@
-// Quasar Sass (& SCSS) Variables
-// --------------------------------------------------
-// To customize the look and feel of this app, you can override
-// the Sass/SCSS variables found in Quasar's source Sass/SCSS files.
+// Палитра из Figma
+$sg-bg:            #F4F6F1;
+$sg-card:          #FFFFFF;
+$sg-border:        #E3E8DF;
+$sg-green:         #245C42;
+$sg-green-light:   #E9F1E7;
+$sg-green-soft:    #3E7D56;
+$sg-text:          #23382E;
+$sg-text-secondary:#526359;
+$sg-text-muted:    #7B867D;
+$sg-text-on-green: #FFFFFF;
+$sg-text-on-green-soft: #B9D2BE;
+$sg-row-even:      #FAFBF8;
+$sg-row-active:    #F7FAF4;
 
-// Check documentation for full list of Quasar variables
+$sg-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-// Your own variables (that are declared here) and Quasar's own
-// ones will be available out of the box in your .vue/.scss/.sass files
+$sg-radius-card: 16px;
+$sg-radius-btn:  10px;
+$sg-radius-chip: 8px;
 
-// It's highly recommended to change the default colors
-// to match your app's branding.
-// Tip: Use the "Theme Builder" on Quasar's documentation website.
-
-$primary: #245C42;
-$secondary: #26A69A;
-$accent: #9C27B0;
-
-$dark: #1D1D1D;
-$dark-page: #121212;
-
-$positive: #21BA45;
-$negative: #C10015;
-$info: #31CCEC;
-$warning: #F2C037;
+$sg-shadow-card: 0 2px 8px rgba(36, 92, 66, 0.04);

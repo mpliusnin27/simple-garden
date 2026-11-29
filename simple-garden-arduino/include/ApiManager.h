@@ -17,8 +17,12 @@ private:
     WebServer _server;
     ServoController& _servo;
     RtcManager& _rtc;
+    uint32_t _bootMillis;
 
     void _registerRoutes();
+    void _sendJson(int code, const String& body);
+
+    void _handleStatus();
     void _handleServoOpen();
     void _handleServoClose();
     void _handleServoStatus();

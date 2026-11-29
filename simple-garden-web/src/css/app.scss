@@ -1,5 +1,7 @@
-// app global css
+@import './quasar.variables.scss';
+
 body {
-  font-family: 'Inter', sans-serif;
-  background-color: #F4F6F1;
+  font-family: $sg-font;
+  background: $sg-bg;
+  color: $sg-text;
 }
