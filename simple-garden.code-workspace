@@ -1,0 +1,9 @@
+{
+  "folders": [
+    { "path": "simple-garden-arduino" },
+    { "path": "simple-garden-web" }
+  ],
+  "settings": {
+    "liveServer.settings.multiRootWorkspaceName": "simple-garden-web"
+  }
+}

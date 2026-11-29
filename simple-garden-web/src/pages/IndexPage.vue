@@ -1,12 +1,8 @@
+<script setup>
+import ServoControl from '@/components/ServoControl.vue'</script>
+
 <template>
-  <q-page class="app-container">
-    <div class="q-pa-md">
-      <h1>Simple Garden</h1>
-      <p>Управление садом в ваших руках</p>
-    </div>
+  <q-page class="flex flex-center">
+    <ServoControl />
   </q-page>
 </template>
-
-<script setup>
-//
-</script>
