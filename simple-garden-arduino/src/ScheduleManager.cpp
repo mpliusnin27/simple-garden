@@ -9,7 +9,10 @@ ScheduleManager::ScheduleManager(ServoController& servo, RtcManager& rtc)
     : _servo(servo), _rtc(rtc) {}
 
 void ScheduleManager::begin() {
-    _prefs.begin(NVS_NS, false);
+    if (!_prefs.begin(NVS_NS, false)) {
+        Serial.println("[Schedule] NVS не открылся, работаем без сохранения");
+        return;
+    }
     _load();
     Serial.printf("[Schedule] загружено событий: %u\n", (unsigned)_events.size());
 }
@@ -50,15 +53,23 @@ bool ScheduleManager::add(uint8_t hour, uint8_t minute, Type type) {
 
     Event ev{ _nextId(), hour, minute, type, true };
     _events.push_back(ev);
-    _save();
+    if (!_save()) {
+        _events.pop_back();
+        return false;
+    }
     return true;
 }
 
 bool ScheduleManager::remove(uint16_t id) {
     for (auto it = _events.begin(); it != _events.end(); ++it) {
         if (it->id == id) {
+            Event backup = *it;
+            size_t idx = (size_t)(it - _events.begin());
             _events.erase(it);
-            _save();
+            if (!_save()) {
+                _events.insert(_events.begin() + idx, backup);
+                return false;
+            }
             return true;
         }
     }
@@ -121,7 +132,9 @@ void ScheduleManager::_load() {
         e.hour    = o["hour"]    | 255;
         e.minute  = o["minute"]  | 255;
         e.enabled = o["enabled"] | false;
-        String t  = o["type"]    | "";
+
+        String t = o["type"] | "";
+        if (t != "open" && t != "close") continue;
         e.type = (t == "open") ? Type::OPEN : Type::CLOSE;
 
         if (e.hour <= 23 && e.minute <= 59 && _events.size() < MAX_EVENTS) {

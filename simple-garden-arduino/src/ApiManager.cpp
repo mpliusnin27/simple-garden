@@ -1,6 +1,7 @@
 #include "ApiManager.h"
 #include <WiFi.h>
 #include <ArduinoJson.h>
+#include <uri/UriBraces.h>
 
 ApiManager::ApiManager(uint16_t port, ServoController& servo, RtcManager& rtc, ScheduleManager& schedule)
     : _server(port), _servo(servo), _rtc(rtc), _schedule(schedule), _bootMillis(millis()) {}
@@ -75,8 +76,8 @@ void ApiManager::_handleScheduleAdd() {
         return;
     }
 
-    int h = doc["hour"];
-    int m = doc["minute"];
+    int h = doc["hour"].as<int>();
+    int m = doc["minute"].as<int>();
     String t = doc["type"].as<String>();
 
     ScheduleManager::Type type;
