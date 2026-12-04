@@ -1,7 +1,14 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 
-// TODO: заменить на GET /api/schedule
+const schedule = ref([])
+const loading = ref(false)
+const error = ref(null)
+
+const newTime = ref('08:00')
+const newAction = ref('open')
+
+// Дни недели — пока статичны (не связаны с API)
 const days = ref([
   { short: 'ПН', date: 10 },
   { short: 'ВТ', date: 11 },
@@ -12,40 +19,67 @@ const days = ref([
   { short: 'ВС', date: 16 },
 ])
 
-const schedule = ref([
-  {
-    id: 1,
-    name: 'Утренний',
-    type: 'Автополив',
-    time: '07:00',
-    status: 'done',
-    statusText: 'Выполнено',
-  },
-  {
-    id: 2,
-    name: 'Дневной',
-    type: 'Ручной',
-    time: '12:30',
-    status: 'done',
-    statusText: 'Выполнено',
-  },
-  {
-    id: 3,
-    name: 'Вечерний',
-    type: 'Автополив',
-    time: '18:00',
-    status: 'active',
-    statusText: 'Сейчас',
-  },
-  {
-    id: 4,
-    name: 'Ночной',
-    type: 'Автополив',
-    time: '23:00',
-    status: 'pending',
-    statusText: 'Ожидание',
-  },
-])
+async function fetchSchedule() {
+  loading.value = true
+  error.value = null
+  try {
+    const res = await fetch('/api/schedule')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    schedule.value = await res.json()
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function addEvent() {
+  const [h, m] = newTime.value.split(':').map(Number)
+  if (Number.isNaN(h) || Number.isNaN(m)) return
+
+  loading.value = true
+  error.value = null
+  try {
+    const res = await fetch('/api/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hour: h, minute: m, type: newAction.value }),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      throw new Error(body.error || `HTTP ${res.status}`)
+    }
+    schedule.value = await res.json()
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function deleteEvent(id) {
+  loading.value = true
+  error.value = null
+  try {
+    const res = await fetch(`/api/schedule/${id}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    schedule.value = await res.json()
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
+}
+
+function pad(n) { return String(n).padStart(2, '0') }
+function typeLabel(t) { return t === 'open' ? 'Открытие' : 'Закрытие' }
+function typeStatus(t) {
+  return t === 'open'
+    ? { status: 'active', statusText: 'Открытие' }
+    : { status: 'done', statusText: 'Закрытие' }
+}
+
+onMounted(fetchSchedule)
 </script>
 
 <template>
@@ -64,43 +98,68 @@ const schedule = ref([
       </div>
     </div>
 
+    <div v-if="loading" class="schedule-card__hint">Загрузка…</div>
+    <div v-else-if="error" class="schedule-card__error">{{ error }}</div>
+
     <div class="schedule-table">
       <div class="schedule-table__head">
         <div class="col col--name">Полив</div>
         <div class="col col--time">Время</div>
         <div class="col col--status">Состояние</div>
+        <div class="col col--actions"></div>
+      </div>
+
+      <div v-if="!loading && schedule.length === 0" class="empty-state">
+        Нет событий
       </div>
 
       <div
         v-for="item in schedule"
         :key="item.id"
         class="schedule-row"
-        :class="{ 'schedule-row--active': item.status === 'active' }"
+        :class="{ 'schedule-row--active': item.type === 'open' }"
       >
         <div class="col col--name row-name">
-          <div class="row-name__num" :class="{ 'row-name__num--active': item.status === 'active' }">
+          <div
+            class="row-name__num"
+            :class="{ 'row-name__num--active': item.type === 'open' }"
+          >
             {{ item.id }}
           </div>
           <div class="row-name__text">
-            <div class="row-name__title">{{ item.name }}</div>
-            <div class="row-name__type">{{ item.type }}</div>
+            <div class="row-name__title">{{ typeLabel(item.type) }}</div>
+            <div class="row-name__type">{{ item.enabled ? 'Активно' : 'Выкл' }}</div>
           </div>
         </div>
 
-        <div class="col col--time">{{ item.time }}</div>
+        <div class="col col--time">{{ pad(item.hour) }}:{{ pad(item.minute) }}</div>
 
         <div class="col col--status row-status">
           <span
             class="status-dot"
             :class="{
-              'status-dot--done': item.status === 'done',
-              'status-dot--active': item.status === 'active',
-              'status-dot--pending': item.status === 'pending',
+              'status-dot--done': item.type === 'close',
+              'status-dot--active': item.type === 'open',
             }"
           />
-          <span class="status-text">{{ item.statusText }}</span>
+          <span class="status-text">{{ typeStatus(item.type).statusText }}</span>
+        </div>
+
+        <div class="col col--actions">
+          <button class="del-btn" @click="deleteEvent(item.id)">✕</button>
         </div>
       </div>
+    </div>
+
+    <div class="schedule-form">
+      <input type="time" v-model="newTime" />
+      <select v-model="newAction">
+        <option value="open">Открыть</option>
+        <option value="close">Закрыть</option>
+      </select>
+      <button class="btn btn--primary" @click="addEvent" :disabled="loading">
+        Добавить
+      </button>
     </div>
   </div>
 </template>
@@ -119,6 +178,18 @@ const schedule = ref([
   font-size: 15px;
   font-weight: 600;
   color: $sg-text;
+}
+
+.schedule-card__hint {
+  padding: 8px 20px;
+  font-size: 12px;
+  color: $sg-text-muted;
+}
+
+.schedule-card__error {
+  padding: 8px 20px;
+  font-size: 12px;
+  color: #c0392b;
 }
 
 .week {
@@ -194,6 +265,11 @@ const schedule = ref([
   display: flex;
   align-items: center;
   gap: 5px;
+}
+.col--actions {
+  flex: 0 0 36px;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .schedule-table__head .col {
@@ -275,5 +351,58 @@ const schedule = ref([
 }
 .schedule-row--active .status-text {
   color: $sg-green;
+}
+
+.del-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: $sg-text-muted;
+  font-size: 14px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 0.2s, background 0.2s;
+}
+.del-btn:hover {
+  color: #c0392b;
+  background: rgba(192, 57, 43, 0.08);
+}
+
+.schedule-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid $sg-border;
+}
+.schedule-form input,
+.schedule-form select {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid $sg-border;
+  background: $sg-card;
+  color: $sg-text;
+  font-size: 12px;
+}
+.schedule-form .btn--primary {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: $sg-green;
+  color: $sg-text-on-green;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+}
+.schedule-form .btn--primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 24px;
+  color: $sg-text-muted;
+  font-size: 12px;
 }
 </style>
