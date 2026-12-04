@@ -5,10 +5,11 @@
 #include <WebServer.h>
 #include "ServoController.h"
 #include "RtcManager.h"
+#include "ScheduleManager.h"
 
 class ApiManager {
 public:
-    ApiManager(uint16_t port, ServoController& servo, RtcManager& rtc);
+    ApiManager(uint16_t port, ServoController& servo, RtcManager& rtc, ScheduleManager& schedule);
 
     void begin();
     void handleClient();
@@ -16,7 +17,8 @@ public:
 private:
     WebServer _server;
     ServoController& _servo;
-    RtcManager& _rtc;
+    RtcManager&      _rtc;
+    ScheduleManager& _schedule;
     uint32_t _bootMillis;
 
     void _registerRoutes();
@@ -26,6 +28,10 @@ private:
     void _handleServoOpen();
     void _handleServoClose();
     void _handleServoStatus();
+
+    void _handleScheduleGet();
+    void _handleScheduleAdd();
+    void _handleScheduleDelete();
 };
 
 #endif // API_MANAGER_H
