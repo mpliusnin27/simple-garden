@@ -3,15 +3,15 @@
 #include "ServoController.h"
 #include "ApiManager.h"
 #include "RtcManager.h"
+#include "ScheduleManager.h"
 
-// Железо
 static const ServoController::Config SERVO_CFG = ServoController::Config(18, 90, 0, 0);
 
-// Глобальные объекты
 WifiManager wifi;
 ServoController servo(SERVO_CFG);
 RtcManager rtc;
-ApiManager api(80, servo, rtc);
+ScheduleManager schedule(servo, rtc);
+ApiManager api(80, servo, rtc, schedule);
 
 void setup() {
     Serial.begin(115200);
@@ -20,6 +20,7 @@ void setup() {
 
     servo.begin();
     rtc.begin();
+    schedule.begin();
 
     while (!wifi.connect()) {
         Serial.println("[WiFi] Нет сети, повтор через 5 с...");
@@ -32,5 +33,6 @@ void setup() {
 
 void loop() {
     wifi.maintain();
+    schedule.loop();
     api.handleClient();
 }
