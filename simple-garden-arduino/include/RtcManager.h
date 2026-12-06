@@ -8,11 +8,11 @@ class RtcManager {
 public:
     RtcManager();
     bool begin();
-    
-    // Синхронизация с NTP
+
     void syncWithNtp(const char* ntpServer = "pool.ntp.org", long gmtOffset = 3 * 3600);
-    
-    // Получить текущее время как строку для JSON
+
+    DateTime now();
+
     String getTimeString();
     String getDateString();
 
