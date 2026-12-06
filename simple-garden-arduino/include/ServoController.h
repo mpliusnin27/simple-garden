@@ -3,34 +3,44 @@
 
 #include <Arduino.h>
 #include <ESP32Servo.h>
+#include <Preferences.h>
 
 class ServoController {
 public:
     struct Config {
-    int pin;
-    int angleOpen;
-    int angleClose;
-    int initialAngle;
+        uint8_t pin;
+        uint8_t openAngle;
+        uint8_t closeAngle;
+        uint8_t defaultAngle;
+        Config(uint8_t p, uint8_t oa, uint8_t ca, uint8_t da)
+            : pin(p), openAngle(oa), closeAngle(ca), defaultAngle(da) {}
+    };
 
-    Config(int p = 18, int open = 90, int close = 0, int initial = 0)
-        : pin(p), angleOpen(open), angleClose(close), initialAngle(initial) {}
-};
+    ServoController(const Config& cfg);
+    void begin();
 
-    explicit ServoController(const Config& cfg);
-
-    void begin(); // attach + начальное положение
     void open();
     void close();
-    void writeAngle(int angle);
+    bool isOpen() const { return _isOpen; }
+    uint8_t currentAngle() const { return _currentAngle; }
 
-    int currentAngle() const;
-    bool isOpen() const;
-    const Config& config() const { return _cfg; }
+    unsigned long getTodayWateringMs() const;
+    void resetTodayStats();
 
 private:
     Config _cfg;
     Servo _servo;
-    int _currentAngle;
+    bool _isOpen;
+    uint8_t _currentAngle;
+
+    Preferences _prefs;
+    unsigned long _todayMs;
+    unsigned long _sessionStartMs;
+    uint32_t _lastSavedDay;
+
+    void _saveStats();
+    void _loadStats();
+    void _checkDayChange();
 };
 
 #endif // SERVO_CONTROLLER_H

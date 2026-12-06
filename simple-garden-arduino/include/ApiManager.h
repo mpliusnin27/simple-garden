@@ -14,12 +14,15 @@ public:
     void begin();
     void handleClient();
 
+    bool isAutopilotEnabled() const { return _autopilot; }
+
 private:
     WebServer _server;
     ServoController& _servo;
     RtcManager&      _rtc;
     ScheduleManager& _schedule;
     uint32_t _bootMillis;
+    bool _autopilot = false;
 
     void _registerRoutes();
     void _sendJson(int code, const String& body);
@@ -32,6 +35,11 @@ private:
     void _handleScheduleGet();
     void _handleScheduleAdd();
     void _handleScheduleDelete();
+
+    void _handleAutopilotGet();
+    void _handleAutopilotPost();
+
+    void _handleStats();
 };
 
 #endif // API_MANAGER_H

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 
 const schedule = ref([])
 const loading = ref(false)
@@ -7,23 +7,42 @@ const error = ref(null)
 
 const newTime = ref('08:00')
 const newAction = ref('open')
+const newDuration = ref(10)
 
-// Дни недели — пока статичны (не связаны с API)
-const days = ref([
-  { short: 'ПН', date: 10 },
-  { short: 'ВТ', date: 11 },
-  { short: 'СР', date: 12, active: true },
-  { short: 'ЧТ', date: 13 },
-  { short: 'ПТ', date: 14 },
-  { short: 'СБ', date: 15 },
-  { short: 'ВС', date: 16 },
-])
+const days = ref([])
+const weekDays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС']
+const selectedDayIndex = ref(0)
+
+function generateDays() {
+  const today = new Date()
+  const result = []
+  for (let i = -7; i <= 7; i++) {
+    const d = new Date(today)
+    d.setDate(today.getDate() + i)
+    let dayOfWeek = d.getDay() - 1
+    if (dayOfWeek < 0) dayOfWeek = 6
+    result.push({
+      short: weekDays[dayOfWeek],
+      date: d.getDate(),
+      fullDate: d,
+      dayOfWeek: dayOfWeek,
+      isToday: i === 0,
+      isPast: i < 0,
+      index: i
+    })
+  }
+  days.value = result
+  selectedDayIndex.value = result.findIndex(d => d.isToday)
+}
+
+const selectedDay = computed(() => days.value[selectedDayIndex.value] || null)
 
 async function fetchSchedule() {
+  if (!selectedDay.value) return
   loading.value = true
   error.value = null
   try {
-    const res = await fetch('/api/schedule')
+    const res = await fetch(`/api/schedule?day=${selectedDay.value.dayOfWeek}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     schedule.value = await res.json()
   } catch (e) {
@@ -34,8 +53,19 @@ async function fetchSchedule() {
 }
 
 async function addEvent() {
+  if (!selectedDay.value) return
   const [h, m] = newTime.value.split(':').map(Number)
   if (Number.isNaN(h) || Number.isNaN(m)) return
+
+  if (selectedDay.value.isToday) {
+    const now = new Date()
+    const eventDate = new Date()
+    eventDate.setHours(h, m, 0, 0)
+    if (eventDate - now < 60000) {
+      error.value = 'Нельзя добавить событие менее чем за 1 минуту до начала'
+      return
+    }
+  }
 
   loading.value = true
   error.value = null
@@ -43,7 +73,13 @@ async function addEvent() {
     const res = await fetch('/api/schedule', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hour: h, minute: m, type: newAction.value }),
+      body: JSON.stringify({
+        day: selectedDay.value.dayOfWeek,
+        hour: h,
+        minute: m,
+        type: newAction.value,
+        duration: newAction.value === 'open' ? (parseInt(newDuration.value) || 0) : 0
+      }),
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
@@ -71,30 +107,68 @@ async function deleteEvent(id) {
   }
 }
 
-function pad(n) { return String(n).padStart(2, '0') }
-function typeLabel(t) { return t === 'open' ? 'Открытие' : 'Закрытие' }
-function typeStatus(t) {
-  return t === 'open'
-    ? { status: 'active', statusText: 'Открытие' }
-    : { status: 'done', statusText: 'Закрытие' }
+function selectDay(index) {
+  selectedDayIndex.value = index
+  fetchSchedule()
 }
 
-onMounted(fetchSchedule)
+function pad(n) { return String(n).padStart(2, '0') }
+function typeLabel(t) { return t === 'open' ? 'Открытие' : 'Закрытие' }
+
+function getEventStatus(item) {
+  if (!item.enabled) {
+    return { text: 'Выключено', class: 'is-disabled' }
+  }
+  if (selectedDay.value && !selectedDay.value.isToday) {
+    return { text: 'Активно', class: 'is-pending' }
+  }
+  const nowDate = new Date()
+  const eventDate = new Date()
+  eventDate.setHours(item.hour, item.minute, 0, 0)
+  const diffMs = eventDate - nowDate
+  const diffMins = Math.floor(Math.abs(diffMs) / 60000)
+  const hours = Math.floor(diffMins / 60)
+  const mins = diffMins % 60
+  let timeStr = ''
+  if (hours > 0) timeStr += `${hours} ч `
+  timeStr += `${mins} мин`
+  if (diffMs > 0) {
+    return { text: `Начнётся через ${timeStr}`, class: 'is-pending' }
+  } else {
+    return { text: `Завершено ${timeStr} назад`, class: 'is-done' }
+  }
+}
+
+onMounted(() => {
+  generateDays()
+  fetchSchedule()
+})
 </script>
 
 <template>
   <div class="schedule-card">
-    <div class="schedule-card__title">Расписание</div>
+    <div class="schedule-card__title">
+      Расписание
+      <span v-if="selectedDay" style="font-weight: normal; font-size: 12px; color: #888;">
+        ({{ selectedDay.short }}, {{ selectedDay.date }})
+      </span>
+    </div>
 
-    <div class="week">
-      <div
-        v-for="d in days"
-        :key="d.short"
-        class="week-day"
-        :class="{ 'week-day--active': d.active }"
-      >
-        <div class="week-day__short">{{ d.short }}</div>
-        <div class="week-day__date">{{ d.date }}</div>
+    <div class="week-scroll">
+      <div class="week">
+        <div
+          v-for="(d, index) in days"
+          :key="index"
+          class="week-day"
+          :class="{
+            'week-day--active': index === selectedDayIndex,
+            'week-day--past': d.isPast
+          }"
+          @click="selectDay(index)"
+        >
+          <div class="week-day__short">{{ d.short }}</div>
+          <div class="week-day__date">{{ d.date }}</div>
+        </div>
       </div>
     </div>
 
@@ -110,24 +184,24 @@ onMounted(fetchSchedule)
       </div>
 
       <div v-if="!loading && schedule.length === 0" class="empty-state">
-        Нет событий
+        Нет событий на этот день
       </div>
 
       <div
         v-for="item in schedule"
         :key="item.id"
         class="schedule-row"
-        :class="{ 'schedule-row--active': item.type === 'open' }"
+        :class="getEventStatus(item).class"
       >
         <div class="col col--name row-name">
-          <div
-            class="row-name__num"
-            :class="{ 'row-name__num--active': item.type === 'open' }"
-          >
+          <div class="row-name__num" :class="getEventStatus(item).class">
             {{ item.id }}
           </div>
           <div class="row-name__text">
-            <div class="row-name__title">{{ typeLabel(item.type) }}</div>
+            <div class="row-name__title">
+              {{ typeLabel(item.type) }}
+              <span v-if="item.duration" class="duration-badge">{{ item.duration }} мин</span>
+            </div>
             <div class="row-name__type">{{ item.enabled ? 'Активно' : 'Выкл' }}</div>
           </div>
         </div>
@@ -135,14 +209,8 @@ onMounted(fetchSchedule)
         <div class="col col--time">{{ pad(item.hour) }}:{{ pad(item.minute) }}</div>
 
         <div class="col col--status row-status">
-          <span
-            class="status-dot"
-            :class="{
-              'status-dot--done': item.type === 'close',
-              'status-dot--active': item.type === 'open',
-            }"
-          />
-          <span class="status-text">{{ typeStatus(item.type).statusText }}</span>
+          <span class="status-dot" :class="getEventStatus(item).class" />
+          <span class="status-text">{{ getEventStatus(item).text }}</span>
         </div>
 
         <div class="col col--actions">
@@ -151,15 +219,27 @@ onMounted(fetchSchedule)
       </div>
     </div>
 
-    <div class="schedule-form">
+    <div class="schedule-form" v-if="selectedDay && !selectedDay.isPast">
       <input type="time" v-model="newTime" />
       <select v-model="newAction">
         <option value="open">Открыть</option>
         <option value="close">Закрыть</option>
       </select>
+      <input
+        v-if="newAction === 'open'"
+        type="number"
+        v-model="newDuration"
+        placeholder="мин"
+        min="1"
+        max="120"
+        class="duration-input"
+      />
       <button class="btn btn--primary" @click="addEvent" :disabled="loading">
         Добавить
       </button>
+    </div>
+    <div v-else-if="selectedDay && selectedDay.isPast" class="past-hint">
+      Этот день уже прошёл. Нельзя добавить событие.
     </div>
   </div>
 </template>
@@ -192,11 +272,18 @@ onMounted(fetchSchedule)
   color: #c0392b;
 }
 
+.week-scroll {
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 0 20px;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 .week {
   display: flex;
-  justify-content: space-between;
-  padding: 5px 20px;
-  margin-bottom: 8px;
+  gap: 8px;
+  padding: 5px 0;
 }
 
 .week-day {
@@ -208,10 +295,17 @@ onMounted(fetchSchedule)
   gap: 7px;
   padding-top: 7px;
   border-radius: $sg-radius-chip;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s;
 }
 
 .week-day--active {
   background: $sg-green;
+}
+
+.week-day--past {
+  opacity: 0.5;
 }
 
 .week-day__short {
@@ -250,22 +344,26 @@ onMounted(fetchSchedule)
 .col {
   font-size: 10px;
 }
+
 .col--name {
   flex: 0 0 150px;
   display: flex;
   align-items: center;
   gap: 10px;
 }
+
 .col--time {
   flex: 0 0 75px;
   color: $sg-text-secondary;
 }
+
 .col--status {
   flex: 1;
   display: flex;
   align-items: center;
   gap: 5px;
 }
+
 .col--actions {
   flex: 0 0 36px;
   display: flex;
@@ -286,10 +384,17 @@ onMounted(fetchSchedule)
   padding: 0 10px;
   border-top: 1px solid $sg-border;
   background: $sg-card;
+  transition: background 0.3s ease;
 }
 
-.schedule-row--active {
+.schedule-row.is-pending {
   background: $sg-row-active;
+}
+
+.schedule-row.is-done,
+.schedule-row.is-disabled {
+  background: #f5f5f5;
+  opacity: 0.7;
 }
 
 .row-name__num {
@@ -306,51 +411,47 @@ onMounted(fetchSchedule)
   flex-shrink: 0;
 }
 
-.row-name__num--active {
+.row-name__num.is-pending {
   background: $sg-green;
   color: $sg-text-on-green;
 }
 
-.row-name__text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.row-name__num.is-done,
+.row-name__num.is-disabled {
+  background: #e0e0e0;
+  color: #9e9e9e;
 }
-.row-name__title {
-  font-size: 10px;
-  line-height: 12px;
-  color: $sg-text;
-}
-.row-name__type {
-  font-size: 8px;
-  line-height: 10px;
+
+.duration-badge {
+  font-size: 9px;
   color: $sg-text-muted;
+  margin-left: 4px;
 }
 
 .status-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
-.status-dot--done {
-  background: $sg-text-muted;
-}
-.status-dot--active {
-  background: $sg-green-soft;
-}
-.status-dot--pending {
-  background: $sg-border;
-}
+.status-dot.is-pending { background: $sg-green-soft; }
+.status-dot.is-done { background: #9e9e9e; }
+.status-dot.is-disabled { background: #e0e0e0; }
 
 .status-text {
-  font-size: 8px;
-  line-height: 10px;
+  font-size: 9px;
+  line-height: 11px;
   color: $sg-text-muted;
 }
-.schedule-row--active .status-text {
+
+.schedule-row.is-pending .status-text {
   color: $sg-green;
+}
+
+.schedule-row.is-done .status-text,
+.schedule-row.is-disabled .status-text {
+  color: #9e9e9e;
 }
 
 .del-btn {
@@ -363,6 +464,7 @@ onMounted(fetchSchedule)
   border-radius: 6px;
   transition: color 0.2s, background 0.2s;
 }
+
 .del-btn:hover {
   color: #c0392b;
   background: rgba(192, 57, 43, 0.08);
@@ -374,6 +476,7 @@ onMounted(fetchSchedule)
   padding: 12px 20px;
   border-top: 1px solid $sg-border;
 }
+
 .schedule-form input,
 .schedule-form select {
   flex: 1;
@@ -384,6 +487,11 @@ onMounted(fetchSchedule)
   color: $sg-text;
   font-size: 12px;
 }
+
+.schedule-form .duration-input {
+  flex: 0 0 60px;
+}
+
 .schedule-form .btn--primary {
   flex: 0 0 auto;
   padding: 6px 12px;
@@ -394,6 +502,7 @@ onMounted(fetchSchedule)
   cursor: pointer;
   font-size: 12px;
 }
+
 .schedule-form .btn--primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -404,5 +513,13 @@ onMounted(fetchSchedule)
   padding: 24px;
   color: $sg-text-muted;
   font-size: 12px;
+}
+
+.past-hint {
+  padding: 12px 20px;
+  text-align: center;
+  font-size: 12px;
+  color: $sg-text-muted;
+  border-top: 1px solid $sg-border;
 }
 </style>
