@@ -71,6 +71,7 @@ void ApiManager::_handleScheduleAdd() {
         return;
     }
 
+    // Проверяем обязательные поля
     if (!doc["hour"].is<int>() || !doc["minute"].is<int>() || !doc["type"].is<const char*>()) {
         _sendJson(400, "{\"error\":\"hour, minute, type required\"}");
         return;
@@ -78,17 +79,25 @@ void ApiManager::_handleScheduleAdd() {
 
     int h = doc["hour"].as<int>();
     int m = doc["minute"].as<int>();
+    uint16_t duration = doc["duration"] | 45; // По умолчанию 45 минут
+    String name = doc["name"] | "Полив";
+    int modeInt = doc["mode"] | 2; // 2 = High по умолчанию
     String t = doc["type"].as<String>();
 
     ScheduleManager::Type type;
-    if      (t == "open")  type = ScheduleManager::Type::OPEN;
+    if (t == "open") type = ScheduleManager::Type::OPEN;
     else if (t == "close") type = ScheduleManager::Type::CLOSE;
     else {
         _sendJson(400, "{\"error\":\"type must be open|close\"}");
         return;
     }
 
-    if (!_schedule.add((uint8_t)h, (uint8_t)m, type)) {
+    ScheduleManager::Mode mode;
+    if (modeInt == 0) mode = ScheduleManager::Mode::LOW;
+    else if (modeInt == 1) mode = ScheduleManager::Mode::MEDIUM;
+    else mode = ScheduleManager::Mode::HIGH;
+
+    if (!_schedule.add((uint8_t)h, (uint8_t)m, duration, name.c_str(), mode, type)) {
         _sendJson(409, "{\"error\":\"duplicate or invalid\"}");
         return;
     }

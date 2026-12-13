@@ -28,7 +28,6 @@ private:
     void _handleServoOpen();
     void _handleServoClose();
     void _handleServoStatus();
-
     void _handleScheduleGet();
     void _handleScheduleAdd();
     void _handleScheduleDelete();
