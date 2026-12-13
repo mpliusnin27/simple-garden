@@ -1,7 +1,14 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
 
+const route = useRoute()
 const autoWater = ref(true)
+
+// Заголовок зависит от текущей страницы
+const pageTitle = computed(() => {
+  return route.path === '/schedule' ? 'расписание' : 'главная'
+})
 </script>
 
 <template>
@@ -12,19 +19,23 @@ const autoWater = ref(true)
       </button>
 
       <div class="header-titles">
-        <div class="header-title">главная</div>
-        <div class="header-subtitle">Управление автополивом</div>
+        <div class="header-title">{{ pageTitle }}</div>
+        <!-- Подзаголовок меняется в зависимости от страницы -->
+        <div class="header-subtitle">
+          {{ route.path === '/schedule' ? 'Настройте удобное расписание полива' : 'Управление садом в ваших руках' }}
+        </div>
       </div>
 
       <div class="auto-water">
         <div class="auto-water-label">Автополив</div>
-        <q-toggle
-          v-model="autoWater"
-          color="primary"
-          dense
-          size="sm"
-        />
+        <q-toggle v-model="autoWater" color="primary" dense size="sm" />
       </div>
+    </div>
+
+    <!-- Временное меню для навигации (пока без красивого выпадающего списка) -->
+    <div class="nav-links">
+      <router-link to="/" class="nav-link">Главная</router-link>
+      <router-link to="/schedule" class="nav-link">Расписание</router-link>
     </div>
   </header>
 </template>
@@ -37,6 +48,7 @@ const autoWater = ref(true)
   align-items: flex-start;
   gap: 5px;
   position: relative;
+  margin-bottom: 16px;
 }
 
 .menu-btn {
@@ -55,7 +67,7 @@ const autoWater = ref(true)
 .header-titles {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   margin-left: 6px;
   flex: 1;
 }
@@ -86,5 +98,29 @@ const autoWater = ref(true)
   font-size: 11px;
   line-height: 13px;
   color: $sg-text-secondary;
+}
+
+/* Стили для меню */
+.nav-links {
+  display: flex;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid $sg-border;
+}
+
+.nav-link {
+  font-size: 13px;
+  color: $sg-text-secondary;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.nav-link:hover {
+  color: $sg-green;
+}
+
+.nav-link.router-link-active {
+  color: $sg-green;
+  font-weight: 600;
 }
 </style>

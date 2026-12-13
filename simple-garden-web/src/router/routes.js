@@ -4,6 +4,8 @@ const routes = [
     component: () => import('@/layouts/MainLayout.vue'),
     children: [
       { path: '', component: () => import('@/pages/IndexPage.vue') },
+      // Новый маршрут для расписания
+      { path: 'schedule', component: () => import('@/pages/SchedulePage.vue') },
     ],
   },
 
