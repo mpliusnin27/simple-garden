@@ -1,5 +1,6 @@
 #include "ScheduleManager.h"
 #include <ArduinoJson.h>
+#include <cstring>
 
 static const char* NVS_NS  = "garden";
 static const char* NVS_KEY = "schedule";
@@ -10,7 +11,7 @@ ScheduleManager::ScheduleManager(ServoController& servo, RtcManager& rtc)
 
 void ScheduleManager::begin() {
     if (!_prefs.begin(NVS_NS, false)) {
-        Serial.println("[Schedule] NVS не открылся, работаем без сохранения");
+        Serial.println("[Schedule] NVS не открылся");
         return;
     }
     _load();
@@ -32,8 +33,14 @@ void ScheduleManager::loop() {
         if (!e.enabled) continue;
         if (e.hour != now.hour() || e.minute != now.minute()) continue;
 
+        // (Здесь в будущем нужно добавить логику для duration - авто-закрытие)
+        
         if (e.type == Type::OPEN) {
-            Serial.printf("[Schedule] OPEN (id=%u)\n", e.id);
+            Serial.printf("[Schedule] OPEN (id=%u) mode=%d\n", e.id, (int)e.mode);
+            // В зависимости от mode вызываем нужный метод сервы
+            if (e.mode == Mode::LOW)    _servo.setMode(30); // Предполагаем, что ServoController умеет это
+            if (e.mode == Mode::MEDIUM) _servo.setMode(60);
+            if (e.mode == Mode::HIGH)   _servo.setMode(90);
             _servo.open();
         } else {
             Serial.printf("[Schedule] CLOSE (id=%u)\n", e.id);
@@ -43,15 +50,20 @@ void ScheduleManager::loop() {
     }
 }
 
-bool ScheduleManager::add(uint8_t hour, uint8_t minute, Type type) {
+bool ScheduleManager::add(uint8_t hour, uint8_t minute, uint16_t duration, const char* name, Mode mode, Type type) {
     if (hour > 23 || minute > 59) return false;
     if (_events.size() >= MAX_EVENTS) return false;
 
-    for (const auto& e : _events) {
-        if (e.hour == hour && e.minute == minute && e.type == type) return false;
-    }
+    Event ev{};
+    ev.id = _nextId();
+    ev.hour = hour;
+    ev.minute = minute;
+    ev.duration = duration;
+    strncpy(ev.name, name, sizeof(ev.name) - 1);
+    ev.mode = mode;
+    ev.type = type;
+    ev.enabled = true;
 
-    Event ev{ _nextId(), hour, minute, type, true };
     _events.push_back(ev);
     if (!_save()) {
         _events.pop_back();
@@ -92,11 +104,14 @@ String ScheduleManager::toJson() const {
     JsonArray arr = doc.to<JsonArray>();
     for (const auto& e : _events) {
         JsonObject o = arr.add<JsonObject>();
-        o["id"]      = e.id;
-        o["hour"]    = e.hour;
-        o["minute"]  = e.minute;
-        o["type"]    = (e.type == Type::OPEN) ? "open" : "close";
-        o["enabled"] = e.enabled;
+        o["id"]       = e.id;
+        o["hour"]     = e.hour;
+        o["minute"]   = e.minute;
+        o["duration"] = e.duration;
+        o["name"]     = e.name;
+        o["mode"]     = (int)e.mode; // 0-low, 1-medium, 2-high
+        o["type"]     = (e.type == Type::OPEN) ? "open" : "close";
+        o["enabled"]  = e.enabled;
     }
     String out;
     serializeJson(doc, out);
@@ -105,12 +120,7 @@ String ScheduleManager::toJson() const {
 
 bool ScheduleManager::_save() {
     String json = toJson();
-    size_t written = _prefs.putString(NVS_KEY, json);
-    if (written == 0) {
-        Serial.println("[Schedule] ошибка записи в NVS");
-        return false;
-    }
-    return true;
+    return _prefs.putString(NVS_KEY, json) > 0;
 }
 
 void ScheduleManager::_load() {
@@ -119,25 +129,27 @@ void ScheduleManager::_load() {
     if (json.length() < 2) return;
 
     JsonDocument doc;
-    DeserializationError err = deserializeJson(doc, json);
-    if (err) {
-        Serial.printf("[Schedule] NVS JSON ошибка: %s\n", err.c_str());
-        return;
-    }
+    if (deserializeJson(doc, json)) return;
 
     JsonArray arr = doc.as<JsonArray>();
     for (JsonObject o : arr) {
         Event e{};
-        e.id      = o["id"]      | 0;
-        e.hour    = o["hour"]    | 255;
-        e.minute  = o["minute"]  | 255;
-        e.enabled = o["enabled"] | false;
+        e.id       = o["id"] | 0;
+        e.hour     = o["hour"] | 255;
+        e.minute   = o["minute"] | 255;
+        e.duration = o["duration"] | 45;
+        e.mode     = (Mode)(o["mode"] | 2); // по умолчанию High
+        e.enabled  = o["enabled"] | false;
+        
+        String nameStr = o["name"] | "Полив";
+        strncpy(e.name, nameStr.c_str(), sizeof(e.name) - 1);
 
         String t = o["type"] | "";
-        if (t != "open" && t != "close") continue;
-        e.type = (t == "open") ? Type::OPEN : Type::CLOSE;
+        if (t == "open") e.type = Type::OPEN;
+        else if (t == "close") e.type = Type::CLOSE;
+        else continue;
 
-        if (e.hour <= 23 && e.minute <= 59 && _events.size() < MAX_EVENTS) {
+        if (e.hour <= 23 && e.minute <= 59) {
             _events.push_back(e);
         }
     }

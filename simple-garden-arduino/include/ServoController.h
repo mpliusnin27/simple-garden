@@ -6,15 +6,22 @@
 
 class ServoController {
 public:
-    struct Config {
-    int pin;
-    int angleOpen;
-    int angleClose;
-    int initialAngle;
+    // Режимы напора
+    enum class Mode : uint8_t {
+        LOW = 0,     // Слабый
+        MEDIUM = 1,  // Средний
+        HIGH = 2     // Сильный
+    };
 
-    Config(int p = 18, int open = 90, int close = 0, int initial = 0)
-        : pin(p), angleOpen(open), angleClose(close), initialAngle(initial) {}
-};
+    struct Config {
+        int pin;
+        int angleOpen;
+        int angleClose;
+        int initialAngle;
+
+        Config(int p = 18, int open = 90, int close = 0, int initial = 0)
+            : pin(p), angleOpen(open), angleClose(close), initialAngle(initial) {}
+    };
 
     explicit ServoController(const Config& cfg);
 
@@ -22,6 +29,11 @@ public:
     void open();
     void close();
     void writeAngle(int angle);
+
+    // Управление режимом (углом открытия)
+    void setMode(Mode mode);
+    void setMode(int angle); // Альтернативный вариант, если передают сразу угол
+    Mode getMode() const;
 
     int currentAngle() const;
     bool isOpen() const;
@@ -31,6 +43,10 @@ private:
     Config _cfg;
     Servo _servo;
     int _currentAngle;
+    Mode _currentMode;
+    
+    // Вспомогательный метод для перевода Mode в угол
+    int _modeToAngle(Mode mode) const;
 };
 
 #endif // SERVO_CONTROLLER_H

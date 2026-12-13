@@ -10,12 +10,16 @@
 class ScheduleManager {
 public:
     enum class Type : uint8_t { OPEN = 0, CLOSE = 1 };
+    enum class Mode : uint8_t { LOW = 0, MEDIUM = 1, HIGH = 2 }; // Сильный, средний, слабый
 
     struct Event {
         uint16_t id;
         uint8_t  hour;
         uint8_t  minute;
-        Type     type;
+        uint16_t duration; // Длительность в минутах
+        char     name[32]; // Название события (например, "Утренний основной")
+        Mode     mode;     // Напор
+        Type     type;     // Открыть/Закрыть
         bool     enabled;
     };
 
@@ -24,7 +28,8 @@ public:
     void begin();
     void loop();
 
-    bool add(uint8_t hour, uint8_t minute, Type type);
+    // Обновленный метод добавления
+    bool add(uint8_t hour, uint8_t minute, uint16_t duration, const char* name, Mode mode, Type type);
     bool remove(uint16_t id);
     void clear();
 
