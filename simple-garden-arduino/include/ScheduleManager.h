@@ -10,7 +10,7 @@
 class ScheduleManager {
 public:
     enum class Type : uint8_t { OPEN = 0, CLOSE = 1 };
-    enum class Mode : uint8_t { LOW = 0, MEDIUM = 1, HIGH = 2 }; // Сильный, средний, слабый
+    enum class Mode : uint8_t { LOW_PRESSURE = 0, MEDIUM_PRESSURE = 1, HIGH_PRESSURE = 2 }; // Сильный, средний, слабый
 
     struct Event {
         uint16_t id;

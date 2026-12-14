@@ -93,9 +93,9 @@ void ApiManager::_handleScheduleAdd() {
     }
 
     ScheduleManager::Mode mode;
-    if (modeInt == 0) mode = ScheduleManager::Mode::LOW;
-    else if (modeInt == 1) mode = ScheduleManager::Mode::MEDIUM;
-    else mode = ScheduleManager::Mode::HIGH;
+    if (modeInt == 0) mode = ScheduleManager::Mode::LOW_PRESSURE;
+    else if (modeInt == 1) mode = ScheduleManager::Mode::MEDIUM_PRESSURE;
+    else mode = ScheduleManager::Mode::HIGH_PRESSURE;
 
     if (!_schedule.add((uint8_t)h, (uint8_t)m, duration, name.c_str(), mode, type)) {
         _sendJson(409, "{\"error\":\"duplicate or invalid\"}");

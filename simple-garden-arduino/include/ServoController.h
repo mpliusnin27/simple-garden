@@ -8,9 +8,9 @@ class ServoController {
 public:
     // Режимы напора
     enum class Mode : uint8_t {
-        LOW = 0,     // Слабый
-        MEDIUM = 1,  // Средний
-        HIGH = 2     // Сильный
+        LOW_PRESSURE = 0,     // Слабый
+        MEDIUM_PRESSURE = 1,  // Средний
+        HIGH_PRESSURE = 2     // Сильный
     };
 
     struct Config {

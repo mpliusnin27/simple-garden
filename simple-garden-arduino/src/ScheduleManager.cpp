@@ -38,9 +38,9 @@ void ScheduleManager::loop() {
         if (e.type == Type::OPEN) {
             Serial.printf("[Schedule] OPEN (id=%u) mode=%d\n", e.id, (int)e.mode);
             // В зависимости от mode вызываем нужный метод сервы
-            if (e.mode == Mode::LOW)    _servo.setMode(30); // Предполагаем, что ServoController умеет это
-            if (e.mode == Mode::MEDIUM) _servo.setMode(60);
-            if (e.mode == Mode::HIGH)   _servo.setMode(90);
+            if (e.mode == Mode::LOW_PRESSURE)    _servo.setMode(30); // Предполагаем, что ServoController умеет это
+            if (e.mode == Mode::MEDIUM_PRESSURE) _servo.setMode(60);
+            if (e.mode == Mode::HIGH_PRESSURE)   _servo.setMode(90);
             _servo.open();
         } else {
             Serial.printf("[Schedule] CLOSE (id=%u)\n", e.id);

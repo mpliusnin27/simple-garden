@@ -1,13 +1,13 @@
 #include "ServoController.h"
 
 ServoController::ServoController(const Config& cfg)
-    : _cfg(cfg), _currentAngle(cfg.initialAngle), _currentMode(Mode::HIGH) 
+    : _cfg(cfg), _currentAngle(cfg.initialAngle), _currentMode(Mode::HIGH_PRESSURE) 
 {
     // По умолчанию считаем, что изначальный угол соответствует сильному напору,
     // если только в конфиге не задано иное.
-    if (_cfg.angleOpen == 30) _currentMode = Mode::LOW;
-    else if (_cfg.angleOpen == 60) _currentMode = Mode::MEDIUM;
-    else _currentMode = Mode::HIGH;
+    if (_cfg.angleOpen == 30) _currentMode = Mode::LOW_PRESSURE;
+    else if (_cfg.angleOpen == 60) _currentMode = Mode::MEDIUM_PRESSURE;
+    else _currentMode = Mode::HIGH_PRESSURE;
 }
 
 void ServoController::begin() {
@@ -42,9 +42,9 @@ void ServoController::setMode(Mode mode) {
 }
 
 void ServoController::setMode(int angle) {
-    if (angle <= 30)      setMode(Mode::LOW);
-    else if (angle <= 60) setMode(Mode::MEDIUM);
-    else                  setMode(Mode::HIGH);
+    if (angle <= 30)      setMode(Mode::LOW_PRESSURE);
+    else if (angle <= 60) setMode(Mode::MEDIUM_PRESSURE);
+    else                  setMode(Mode::HIGH_PRESSURE);
 }
 
 ServoController::Mode ServoController::getMode() const {
@@ -53,9 +53,9 @@ ServoController::Mode ServoController::getMode() const {
 
 int ServoController::_modeToAngle(Mode mode) const {
     switch (mode) {
-        case Mode::LOW:    return 30;
-        case Mode::MEDIUM: return 60;
-        case Mode::HIGH:   return 90;
+        case Mode::LOW_PRESSURE:    return 30;
+        case Mode::MEDIUM_PRESSURE: return 60;
+        case Mode::HIGH_PRESSURE:   return 90;
         default:           return 90;
     }
 }
