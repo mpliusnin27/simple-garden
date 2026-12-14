@@ -10,7 +10,11 @@
 class ScheduleManager {
 public:
     enum class Type : uint8_t { OPEN = 0, CLOSE = 1 };
-    enum class Mode : uint8_t { LOW_PRESSURE = 0, MEDIUM_PRESSURE = 1, HIGH_PRESSURE = 2 }; // Сильный, средний, слабый
+    enum class Mode : uint8_t {
+        LOW_PRESSURE = 0,
+        MEDIUM_PRESSURE = 1,
+        HIGH_PRESSURE = 2
+    };
 
     struct Event {
         uint16_t id;
@@ -28,8 +32,8 @@ public:
     void begin();
     void loop();
 
-    // Обновленный метод добавления
-    bool add(uint8_t hour, uint8_t minute, uint16_t duration, const char* name, Mode mode, Type type);
+    bool add(uint8_t hour, uint8_t minute, uint16_t duration,
+             const char* name, Mode mode, Type type);
     bool remove(uint16_t id);
     void clear();
 

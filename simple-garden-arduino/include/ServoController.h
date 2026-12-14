@@ -26,6 +26,7 @@ public:
     explicit ServoController(const Config& cfg);
 
     void begin(); // attach + начальное положение
+
     void open();
     void close();
     void writeAngle(int angle);
@@ -44,7 +45,7 @@ private:
     Servo _servo;
     int _currentAngle;
     Mode _currentMode;
-    
+
     // Вспомогательный метод для перевода Mode в угол
     int _modeToAngle(Mode mode) const;
 };

@@ -22,6 +22,12 @@ void ScheduleManager::loop() {
     if (millis() - _lastCheckMs < 1000) return;
     _lastCheckMs = millis();
 
+    if (_activeEventId != 0 && millis() >= _wateringEndMs) {
+        Serial.printf("[Schedule] AUTO CLOSE (id=%u)\n", _activeEventId);
+        _servo.close();
+        _activeEventId = 0;
+    }
+
     DateTime now = _rtc.now();
     if (now.year() < 2024) return;
 
@@ -33,26 +39,33 @@ void ScheduleManager::loop() {
         if (!e.enabled) continue;
         if (e.hour != now.hour() || e.minute != now.minute()) continue;
 
-        // (Здесь в будущем нужно добавить логику для duration - авто-закрытие)
-        
         if (e.type == Type::OPEN) {
             Serial.printf("[Schedule] OPEN (id=%u) mode=%d\n", e.id, (int)e.mode);
-            // В зависимости от mode вызываем нужный метод сервы
-            if (e.mode == Mode::LOW_PRESSURE)    _servo.setMode(30); // Предполагаем, что ServoController умеет это
+            if (e.mode == Mode::LOW_PRESSURE)    _servo.setMode(30);
             if (e.mode == Mode::MEDIUM_PRESSURE) _servo.setMode(60);
             if (e.mode == Mode::HIGH_PRESSURE)   _servo.setMode(90);
             _servo.open();
+            if (e.duration > 0) {
+                _activeEventId = e.id;
+                _wateringEndMs = millis() + (e.duration * 60000UL);
+            }
         } else {
             Serial.printf("[Schedule] CLOSE (id=%u)\n", e.id);
             _servo.close();
+            _activeEventId = 0;
         }
         break;
     }
 }
 
-bool ScheduleManager::add(uint8_t hour, uint8_t minute, uint16_t duration, const char* name, Mode mode, Type type) {
+bool ScheduleManager::add(uint8_t hour, uint8_t minute, uint16_t duration,
+                          const char* name, Mode mode, Type type) {
     if (hour > 23 || minute > 59) return false;
     if (_events.size() >= MAX_EVENTS) return false;
+
+    for (const auto& e : _events) {
+        if (e.hour == hour && e.minute == minute && e.type == type) return false;
+    }
 
     Event ev{};
     ev.id = _nextId();
@@ -60,6 +73,7 @@ bool ScheduleManager::add(uint8_t hour, uint8_t minute, uint16_t duration, const
     ev.minute = minute;
     ev.duration = duration;
     strncpy(ev.name, name, sizeof(ev.name) - 1);
+    ev.name[sizeof(ev.name) - 1] = '\0';
     ev.mode = mode;
     ev.type = type;
     ev.enabled = true;
@@ -109,7 +123,7 @@ String ScheduleManager::toJson() const {
         o["minute"]   = e.minute;
         o["duration"] = e.duration;
         o["name"]     = e.name;
-        o["mode"]     = (int)e.mode; // 0-low, 1-medium, 2-high
+        o["mode"]     = (int)e.mode;
         o["type"]     = (e.type == Type::OPEN) ? "open" : "close";
         o["enabled"]  = e.enabled;
     }
@@ -138,18 +152,19 @@ void ScheduleManager::_load() {
         e.hour     = o["hour"] | 255;
         e.minute   = o["minute"] | 255;
         e.duration = o["duration"] | 45;
-        e.mode     = (Mode)(o["mode"] | 2); // по умолчанию High
+        e.mode     = (Mode)(o["mode"] | 2);
         e.enabled  = o["enabled"] | false;
-        
+
         String nameStr = o["name"] | "Полив";
         strncpy(e.name, nameStr.c_str(), sizeof(e.name) - 1);
+        e.name[sizeof(e.name) - 1] = '\0';
 
         String t = o["type"] | "";
         if (t == "open") e.type = Type::OPEN;
         else if (t == "close") e.type = Type::CLOSE;
         else continue;
 
-        if (e.hour <= 23 && e.minute <= 59) {
+        if (e.hour <= 23 && e.minute <= 59 && _events.size() < MAX_EVENTS) {
             _events.push_back(e);
         }
     }

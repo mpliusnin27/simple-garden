@@ -41,7 +41,7 @@ async function addEvent() {
         duration: parseInt(newDuration.value),
         name: newName.value,
         mode: parseInt(newMode.value),
-        type: 'open' // Всегда открываем по расписанию
+        type: 'open'
       }),
     })
     if (!res.ok) {
@@ -72,7 +72,6 @@ async function deleteEvent(id) {
 
 function pad(n) { return String(n).padStart(2, '0') }
 
-// Время окончания теперь вычисляется на основе duration, которое приходит с бэкенда!
 function getEndTime(startHour, startMinute, duration) {
   let total = startHour * 60 + startMinute + duration
   let h = Math.floor(total / 60) % 24
@@ -92,8 +91,8 @@ onMounted(fetchSchedule)
 <template>
   <div class="schedule-wrapper">
     <div class="schedule-header-row">
-      <h3 class="section-title">Расписание на неделю</h3>
-      <span class="section-subtitle">Понедельник ⌄</span>
+      <h3 class="section-title">Расписание полива</h3>
+      <span class="section-subtitle">Ежедневно</span>
     </div>
 
     <div v-if="loading" class="hint">Загрузка…</div>
@@ -104,7 +103,6 @@ onMounted(fetchSchedule)
         Нет событий
       </div>
 
-      <!-- Карточки событий -->
       <div v-for="item in schedule" :key="item.id" class="schedule-card">
         <div class="card-left">
           <div class="number-box">{{ item.id }}</div>
@@ -113,9 +111,8 @@ onMounted(fetchSchedule)
             <div class="mode">{{ getModeText(item.mode) }}</div>
           </div>
         </div>
-        
+
         <div class="card-right">
-          <!-- Время выводится с учетом duration, которое мы добавили в БД -->
           <div class="time">
             {{ pad(item.hour) }}:{{ pad(item.minute) }}–{{ getEndTime(item.hour, item.minute, item.duration) }}
           </div>
@@ -124,22 +121,15 @@ onMounted(fetchSchedule)
           </button>
         </div>
       </div>
-
-      <!-- Кнопка "Добавить полив" -->
-      <div class="add-card" @click.prevent>
-        <div class="add-icon">+</div>
-        <div class="add-text">Добавить полив</div>
-      </div>
     </div>
 
-    <!-- Форма добавления (теперь с полями для имени, длительности и режима) -->
     <div class="schedule-form">
       <div class="form-row">
         <input type="time" v-model="newTime" />
         <input type="number" v-model="newDuration" placeholder="Мин." min="1" max="120" />
       </div>
       <div class="form-row">
-        <input type="text" v-model="newName" placeholder="Название (Утренний полив)" />
+        <input type="text" v-model="newName" placeholder="Название (Утренний полив)" maxlength="31" />
         <select v-model="newMode">
           <option :value="0">Слабый</option>
           <option :value="1">Средний</option>
@@ -150,13 +140,10 @@ onMounted(fetchSchedule)
         Сохранить изменения
       </button>
     </div>
-    
-    <button class="btn btn--clear" @click="schedule = []">Очистить</button>
   </div>
 </template>
 
 <style scoped lang="scss">
-/* Стили оставляем как были, только добавляем стили для новых полей формы */
 .schedule-wrapper {
   display: flex;
   flex-direction: column;
@@ -275,36 +262,6 @@ onMounted(fetchSchedule)
   color: #c0392b;
 }
 
-.add-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: $sg-card;
-  border: 1px dashed $sg-border;
-  border-radius: $sg-radius-card;
-  padding: 12px 16px;
-  cursor: pointer;
-}
-
-.add-icon {
-  width: 24px;
-  height: 24px;
-  background: $sg-green;
-  color: white;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: bold;
-}
-
-.add-text {
-  font-size: 11px;
-  color: $sg-text-muted;
-}
-
-/* Обновленная форма */
 .schedule-form {
   display: flex;
   flex-direction: column;
@@ -346,12 +303,5 @@ onMounted(fetchSchedule)
 .btn--primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.btn--clear {
-  background: transparent;
-  color: $sg-text;
-  border: 1px solid $sg-border;
-  width: 100%;
 }
 </style>

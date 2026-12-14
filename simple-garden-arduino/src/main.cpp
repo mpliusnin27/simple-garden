@@ -20,6 +20,12 @@ void setup() {
 
     servo.begin();
     rtc.begin();
+    
+    schedule.setAutopilotCallback([]() {
+        extern ApiManager api;
+        return api.isAutopilotEnabled();
+    });
+    
     schedule.begin();
 
     while (!wifi.connect()) {
