@@ -3,44 +3,51 @@
 
 #include <Arduino.h>
 #include <ESP32Servo.h>
-#include <Preferences.h>
 
 class ServoController {
 public:
-    struct Config {
-        uint8_t pin;
-        uint8_t openAngle;
-        uint8_t closeAngle;
-        uint8_t defaultAngle;
-        Config(uint8_t p, uint8_t oa, uint8_t ca, uint8_t da)
-            : pin(p), openAngle(oa), closeAngle(ca), defaultAngle(da) {}
+    // Режимы напора
+    enum class Mode : uint8_t {
+        LOW_PRESSURE = 0,     // Слабый
+        MEDIUM_PRESSURE = 1,  // Средний
+        HIGH_PRESSURE = 2     // Сильный
     };
 
-    ServoController(const Config& cfg);
-    void begin();
+    struct Config {
+        int pin;
+        int angleOpen;
+        int angleClose;
+        int initialAngle;
+
+        Config(int p = 18, int open = 90, int close = 0, int initial = 0)
+            : pin(p), angleOpen(open), angleClose(close), initialAngle(initial) {}
+    };
+
+    explicit ServoController(const Config& cfg);
+
+    void begin(); // attach + начальное положение
 
     void open();
     void close();
-    bool isOpen() const { return _isOpen; }
-    uint8_t currentAngle() const { return _currentAngle; }
+    void writeAngle(int angle);
 
-    unsigned long getTodayWateringMs() const;
-    void resetTodayStats();
+    // Управление режимом (углом открытия)
+    void setMode(Mode mode);
+    void setMode(int angle); // Альтернативный вариант, если передают сразу угол
+    Mode getMode() const;
+
+    int currentAngle() const;
+    bool isOpen() const;
+    const Config& config() const { return _cfg; }
 
 private:
     Config _cfg;
     Servo _servo;
-    bool _isOpen;
-    uint8_t _currentAngle;
+    int _currentAngle;
+    Mode _currentMode;
 
-    Preferences _prefs;
-    unsigned long _todayMs;
-    unsigned long _sessionStartMs;
-    uint32_t _lastSavedDay;
-
-    void _saveStats();
-    void _loadStats();
-    void _checkDayChange();
+    // Вспомогательный метод для перевода Mode в угол
+    int _modeToAngle(Mode mode) const;
 };
 
 #endif // SERVO_CONTROLLER_H

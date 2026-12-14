@@ -1,42 +1,19 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
 
 const emit = defineEmits(['toggle-menu'])
+
+const route = useRoute()
+const autoWater = ref(true)
+
+const pageTitle = computed(() => {
+  return route.path === '/schedule' ? 'расписание' : 'главная'
+})
 
 function onMenuClick() {
   emit('toggle-menu')
 }
-
-// Переменная для бегунка
-const autoWater = ref(false)
-
-// Загрузка текущего статуса автопилота с ESP32
-async function fetchAutopilot() {
-  try {
-    const res = await fetch('/api/autopilot')
-    if (res.ok) {
-      const data = await res.json()
-      autoWater.value = data.enabled
-    }
-  } catch (e) {
-    console.error('Ошибка загрузки автопилота:', e)
-  }
-}
-
-// Отправка изменения на ESP32 при клике
-async function toggleAutopilot() {
-  try {
-    await fetch('/api/autopilot', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: autoWater.value })
-    })
-  } catch (e) {
-    console.error('Ошибка сохранения автопилота:', e)
-  }
-}
-
-onMounted(fetchAutopilot)
 </script>
 
 <template>
@@ -49,23 +26,23 @@ onMounted(fetchAutopilot)
       </button>
 
       <div class="header-titles">
-        <div class="header-title">главная</div>
-        <div class="header-subtitle">Управление автополивом</div>
+        <div class="header-title">{{ pageTitle }}</div>
+        <div class="header-subtitle">
+          {{ route.path === '/schedule'
+              ? 'Настройте удобное расписание полива'
+              : 'Управление садом в ваших руках' }}
+        </div>
       </div>
 
       <div class="auto-water">
         <div class="auto-water-label">Автополив</div>
-          <div
-            class="custom-toggle"
-            :class="{ 'is-active': autoWater }"
-            @click="autoWater = !autoWater; toggleAutopilot()"
-          >
-            <svg width="30" height="18" viewBox="0 0 30 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="30" height="18" rx="9" :fill="autoWater ? '#245C42' : '#E0E0E0'"/>
-              <circle :cx="autoWater ? 21 : 9" cy="9" r="6" fill="white"/>
-            </svg>
-          </div>
+        <q-toggle v-model="autoWater" color="primary" dense size="sm" />
       </div>
+    </div>
+
+    <div class="nav-links">
+      <router-link to="/" class="nav-link">Главная</router-link>
+      <router-link to="/schedule" class="nav-link">Расписание</router-link>
     </div>
   </header>
 </template>
@@ -78,6 +55,7 @@ onMounted(fetchAutopilot)
   align-items: flex-start;
   gap: 5px;
   position: relative;
+  margin-bottom: 16px;
 }
 
 .menu-btn {
@@ -96,7 +74,7 @@ onMounted(fetchAutopilot)
 .header-titles {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   margin-left: 6px;
   flex: 1;
 }
@@ -117,9 +95,9 @@ onMounted(fetchAutopilot)
 
 .auto-water {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
   flex-shrink: 0;
 }
 
@@ -127,5 +105,28 @@ onMounted(fetchAutopilot)
   font-size: 11px;
   line-height: 13px;
   color: $sg-text-secondary;
+}
+
+.nav-links {
+  display: flex;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid $sg-border;
+}
+
+.nav-link {
+  font-size: 13px;
+  color: $sg-text-secondary;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.nav-link:hover {
+  color: $sg-green;
+}
+
+.nav-link.router-link-active {
+  color: $sg-green;
+  font-weight: 600;
 }
 </style>
