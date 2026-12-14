@@ -92,15 +92,12 @@ void ApiManager::_handleScheduleAdd() {
         return;
     }
 
-    ScheduleManager::Mode mode;
-    if (modeInt == 0) mode = ScheduleManager::Mode::LOW_PRESSURE;
-    else if (modeInt == 1) mode = ScheduleManager::Mode::MEDIUM_PRESSURE;
-    else mode = ScheduleManager::Mode::HIGH_PRESSURE;
-
-    if (!_schedule.add((uint8_t)h, (uint8_t)m, duration, name.c_str(), mode, type)) {
+    int duration = doc["duration"] | 0;
+    if (!_schedule.add((uint8_t)d, (uint8_t)h, (uint8_t)m, type, (uint16_t)duration)) {
         _sendJson(409, "{\"error\":\"duplicate or invalid\"}");
         return;
     }
+
     _sendJson(200, _schedule.toJson());
 }
 
