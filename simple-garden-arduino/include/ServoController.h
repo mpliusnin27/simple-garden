@@ -3,14 +3,14 @@
 
 #include <Arduino.h>
 #include <ESP32Servo.h>
+#include <Preferences.h>
 
 class ServoController {
 public:
-    // Режимы напора
     enum class Mode : uint8_t {
-        LOW_PRESSURE = 0,     // Слабый
-        MEDIUM_PRESSURE = 1,  // Средний
-        HIGH_PRESSURE = 2     // Сильный
+        LOW_PRESSURE = 0,
+        MEDIUM_PRESSURE = 1,
+        HIGH_PRESSURE = 2
     };
 
     struct Config {
@@ -25,29 +25,40 @@ public:
 
     explicit ServoController(const Config& cfg);
 
-    void begin(); // attach + начальное положение
-
+    void begin();
     void open();
     void close();
     void writeAngle(int angle);
 
-    // Управление режимом (углом открытия)
     void setMode(Mode mode);
-    void setMode(int angle); // Альтернативный вариант, если передают сразу угол
+    void setMode(int angle);
     Mode getMode() const;
 
     int currentAngle() const;
     bool isOpen() const;
     const Config& config() const { return _cfg; }
 
+    // Статистика полива
+    unsigned long getTodayWateringMs() const;
+    void resetTodayStats();
+
 private:
     Config _cfg;
     Servo _servo;
     int _currentAngle;
     Mode _currentMode;
+    bool _isOpen;
 
-    // Вспомогательный метод для перевода Mode в угол
+    Preferences _prefs;
+    unsigned long _todayMs;
+    unsigned long _sessionStartMs;
+    uint32_t _lastSavedDay;
+
     int _modeToAngle(Mode mode) const;
+
+    void _saveStats();
+    void _loadStats();
+    void _checkDayChange();
 };
 
 #endif // SERVO_CONTROLLER_H

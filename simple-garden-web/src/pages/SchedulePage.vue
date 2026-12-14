@@ -1,13 +1,18 @@
 <script setup>
+import { inject } from 'vue'
 import AppHeader from '@/components/AppHeader.vue'
+import MonthCalendar from '@/components/MonthCalendar.vue'
 import ScheduleCard from '@/components/ScheduleCard.vue'
 import SyncFooter from '@/components/SyncFooter.vue'
+
+const leftDrawerOpen = inject('leftDrawerOpen')
 </script>
 
 <template>
   <q-page class="sg-page">
     <div class="sg-container">
-      <AppHeader />
+      <AppHeader @toggle-menu="leftDrawerOpen = !leftDrawerOpen" />
+      <MonthCalendar />
       <ScheduleCard />
       <SyncFooter />
     </div>
@@ -20,7 +25,6 @@ import SyncFooter from '@/components/SyncFooter.vue'
   min-height: 100vh;
   padding: 28px 32px 24px;
 }
-
 .sg-container {
   display: flex;
   flex-direction: column;

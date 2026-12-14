@@ -55,22 +55,23 @@ void ApiManager::_handleServoStatus() {
 }
 
 void ApiManager::_handleScheduleGet() {
-    _sendJson(200, _schedule.toJson());
+    uint32_t filterDate = 0;
+    if (_server.hasArg("date")) {
+        filterDate = (uint32_t)_server.arg("date").toInt();
+    }
+    _sendJson(200, _schedule.toJson(filterDate));
 }
 
 void ApiManager::_handleScheduleAdd() {
-    if (!_server.hasArg("plain")) {
-        _sendJson(400, "{\"error\":\"no body\"}");
-        return;
-    }
+    if (!_server.hasArg("plain")) { _sendJson(400, "{\"error\":\"no body\"}"); return; }
 
     JsonDocument doc;
-    DeserializationError err = deserializeJson(doc, _server.arg("plain"));
-    if (err) {
+    if (deserializeJson(doc, _server.arg("plain"))) {
         _sendJson(400, "{\"error\":\"bad json\"}");
         return;
     }
 
+    uint32_t date = doc["date"] | 0;
     int h = doc["hour"] | -1;
     int m = doc["minute"] | -1;
     int dur = doc["duration"] | 0;
@@ -78,26 +79,24 @@ void ApiManager::_handleScheduleAdd() {
     int modeInt = doc["mode"] | 1;
     String typeStr = doc["type"] | "open";
 
-    if (h < 0 || h > 23 || m < 0 || m > 59) {
-        _sendJson(400, "{\"error\":\"invalid hour/minute\"}");
+    if (date == 0 || h < 0 || h > 23 || m < 0 || m > 59) {
+        _sendJson(400, "{\"error\":\"invalid date/hour/minute\"}");
         return;
     }
 
     ScheduleManager::Type type = (typeStr == "close")
-        ? ScheduleManager::Type::CLOSE
-        : ScheduleManager::Type::OPEN;
+        ? ScheduleManager::Type::CLOSE : ScheduleManager::Type::OPEN;
 
     ScheduleManager::Mode mode;
     if (modeInt == 0)      mode = ScheduleManager::Mode::LOW_PRESSURE;
     else if (modeInt == 2) mode = ScheduleManager::Mode::HIGH_PRESSURE;
     else                   mode = ScheduleManager::Mode::MEDIUM_PRESSURE;
 
-    if (!_schedule.add((uint8_t)h, (uint8_t)m, (uint16_t)dur,
+    if (!_schedule.add(date, (uint8_t)h, (uint8_t)m, (uint16_t)dur,
                        name.c_str(), mode, type)) {
         _sendJson(409, "{\"error\":\"duplicate or invalid\"}");
         return;
     }
-
     _sendJson(200, _schedule.toJson());
 }
 
@@ -140,6 +139,21 @@ void ApiManager::_handleAutopilotPost() {
     _sendJson(200, "{\"status\":\"ok\"}");
 }
 
+void ApiManager::_handleStats() {
+    unsigned long ms = _servo.getTodayWateringMs();
+    unsigned long totalMinutes = ms / 60000;
+    unsigned long hours = totalMinutes / 60;
+    unsigned long mins = totalMinutes % 60;
+
+    String json = "{";
+    json += "\"todayMs\":" + String(ms) + ",";
+    json += "\"todayMinutes\":" + String(totalMinutes) + ",";
+    json += "\"hours\":" + String(hours) + ",";
+    json += "\"minutes\":" + String(mins);
+    json += "}";
+    _sendJson(200, json);
+}
+
 void ApiManager::_registerRoutes() {
     _server.on("/api/status",       HTTP_GET, [this]() { _handleStatus(); });
     _server.on("/api/servo/open",   HTTP_GET, [this]() { _handleServoOpen(); });
@@ -152,4 +166,5 @@ void ApiManager::_registerRoutes() {
 
     _server.on("/api/autopilot", HTTP_GET,  [this]() { _handleAutopilotGet(); });
     _server.on("/api/autopilot", HTTP_POST, [this]() { _handleAutopilotPost(); });
+    _server.on("/api/stats", HTTP_GET, [this]() { _handleStats(); });
 }

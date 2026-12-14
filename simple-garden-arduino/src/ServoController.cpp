@@ -1,10 +1,14 @@
 #include "ServoController.h"
+#include <time.h>
 
 ServoController::ServoController(const Config& cfg)
     : _cfg(cfg),
       _currentAngle(cfg.initialAngle),
       _isOpen(false),
-      _currentMode(Mode::HIGH_PRESSURE)
+      _currentMode(Mode::HIGH_PRESSURE),
+      _todayMs(0),
+      _sessionStartMs(0),
+      _lastSavedDay(0)
 {
     if (_cfg.angleOpen == 30)      _currentMode = Mode::LOW_PRESSURE;
     else if (_cfg.angleOpen == 60) _currentMode = Mode::MEDIUM_PRESSURE;
@@ -16,12 +20,18 @@ void ServoController::begin() {
     _servo.write(_cfg.angleClose);
     _isOpen = false;
     _currentAngle = _cfg.angleClose;
-    Serial.println("[Servo] begin, close angle");
+
+    _prefs.begin("servo_stats", false);
+    _loadStats();
+
+    Serial.println("[Servo] begin");
 }
 
 void ServoController::open() {
     if (_isOpen) return;
+    _checkDayChange();
     _isOpen = true;
+    _sessionStartMs = millis();
     int angle = _modeToAngle(_currentMode);
     _currentAngle = angle;
     _servo.write(angle);
@@ -31,9 +41,12 @@ void ServoController::open() {
 void ServoController::close() {
     if (!_isOpen) return;
     _isOpen = false;
+    unsigned long sessionMs = millis() - _sessionStartMs;
+    _todayMs += sessionMs;
     _currentAngle = _cfg.angleClose;
     _servo.write(_cfg.angleClose);
-    Serial.println("[Servo] CLOSE");
+    _saveStats();
+    Serial.printf("[Servo] CLOSE, +%lu ms, total today: %lu ms\n", sessionMs, _todayMs);
 }
 
 void ServoController::writeAngle(int angle) {
@@ -47,7 +60,6 @@ void ServoController::setMode(Mode mode) {
     _currentMode = mode;
     _cfg.angleOpen = _modeToAngle(mode);
     if (_isOpen) {
-        // Если кран уже открыт — сразу применяем новый угол
         _currentAngle = _cfg.angleOpen;
         _servo.write(_cfg.angleOpen);
     }
@@ -78,4 +90,42 @@ int ServoController::currentAngle() const {
 
 bool ServoController::isOpen() const {
     return _isOpen;
+}
+
+// Статистика
+unsigned long ServoController::getTodayWateringMs() const {
+    unsigned long total = _todayMs;
+    if (_isOpen) {
+        total += (millis() - _sessionStartMs);
+    }
+    return total;
+}
+
+void ServoController::resetTodayStats() {
+    _todayMs = 0;
+    _sessionStartMs = millis();
+    _saveStats();
+}
+
+void ServoController::_saveStats() {
+    _prefs.putULong("todayMs", _todayMs);
+    _prefs.putUInt("lastDay", _lastSavedDay);
+}
+
+void ServoController::_loadStats() {
+    _todayMs = _prefs.getULong("todayMs", 0);
+    _lastSavedDay = _prefs.getUInt("lastDay", 0);
+}
+
+void ServoController::_checkDayChange() {
+    time_t now = time(nullptr);
+    struct tm* timeinfo = localtime(&now);
+    uint32_t today = timeinfo->tm_yday;
+
+    if (_lastSavedDay != today) {
+        _todayMs = 0;
+        _lastSavedDay = today;
+        _saveStats();
+        Serial.println("[Servo] Новый день, статистика сброшена");
+    }
 }

@@ -19,21 +19,21 @@ void setup() {
     Serial.println("\n=== Simple Garden ===");
 
     servo.begin();
-    rtc.begin();
-    
-    schedule.setAutopilotCallback([]() {
-        extern ApiManager api;
-        return api.isAutopilotEnabled();
-    });
-    
-    schedule.begin();
-
-    while (!wifi.connect()) {
-        Serial.println("[WiFi] Нет сети, повтор через 5 с...");
-        delay(5000);
+    if (!rtc.begin()) {
+        Serial.println("[RTC] DS3231 не найден");
     }
 
-    rtc.syncWithNtp();
+    schedule.setAutopilotCallback([]() {
+        return api.isAutopilotEnabled();
+    });
+    schedule.begin();
+
+    if (!wifi.connect()) {
+        Serial.println("[WiFi] Нет сети, продолжу без Wi-Fi");
+    } else {
+        rtc.syncWithNtp();
+    }
+
     api.begin();
 }
 

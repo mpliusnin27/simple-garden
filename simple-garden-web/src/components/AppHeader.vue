@@ -1,11 +1,11 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 
 const emit = defineEmits(['toggle-menu'])
 
 const route = useRoute()
-const autoWater = ref(true)
+const autoWater = ref(false)
 
 const pageTitle = computed(() => {
   return route.path === '/schedule' ? 'расписание' : 'главная'
@@ -14,6 +14,35 @@ const pageTitle = computed(() => {
 function onMenuClick() {
   emit('toggle-menu')
 }
+
+async function fetchAutopilot() {
+  try {
+    const res = await fetch('/api/autopilot')
+    if (res.ok) {
+      const data = await res.json()
+      autoWater.value = data.enabled
+    }
+  } catch (e) {
+    console.error('Ошибка загрузки автопилота:', e)
+  }
+}
+
+async function toggleAutopilot() {
+  autoWater.value = !autoWater.value
+  try {
+    const res = await fetch('/api/autopilot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: autoWater.value })
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  } catch (e) {
+    autoWater.value = !autoWater.value
+    console.error('Ошибка сохранения автопилота:', e)
+  }
+}
+
+onMounted(fetchAutopilot)
 </script>
 
 <template>
@@ -36,13 +65,17 @@ function onMenuClick() {
 
       <div class="auto-water">
         <div class="auto-water-label">Автополив</div>
-        <q-toggle v-model="autoWater" color="primary" dense size="sm" />
+        <div
+          class="custom-toggle"
+          :class="{ 'is-active': autoWater }"
+          @click="toggleAutopilot"
+        >
+          <svg width="30" height="18" viewBox="0 0 30 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="30" height="18" rx="9" :fill="autoWater ? '#245C42' : '#E0E0E0'"/>
+            <circle :cx="autoWater ? 21 : 9" cy="9" r="6" fill="white"/>
+          </svg>
+        </div>
       </div>
-    </div>
-
-    <div class="nav-links">
-      <router-link to="/" class="nav-link">Главная</router-link>
-      <router-link to="/schedule" class="nav-link">Расписание</router-link>
     </div>
   </header>
 </template>
@@ -107,26 +140,8 @@ function onMenuClick() {
   color: $sg-text-secondary;
 }
 
-.nav-links {
-  display: flex;
-  gap: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid $sg-border;
-}
-
-.nav-link {
-  font-size: 13px;
-  color: $sg-text-secondary;
-  text-decoration: none;
-  transition: color 0.2s;
-}
-
-.nav-link:hover {
-  color: $sg-green;
-}
-
-.nav-link.router-link-active {
-  color: $sg-green;
-  font-weight: 600;
+.custom-toggle {
+  cursor: pointer;
+  display: inline-flex;
 }
 </style>

@@ -23,24 +23,26 @@ void ScheduleManager::loop() {
     _lastCheckMs = millis();
 
     if (_activeEventId != 0 && millis() >= _wateringEndMs) {
-        Serial.printf("[Schedule] AUTO CLOSE (id=%u)\n", _activeEventId);
         _servo.close();
         _activeEventId = 0;
     }
 
+    if (_isAutopilotOn && !_isAutopilotOn()) return;
+
     DateTime now = _rtc.now();
     if (now.year() < 2024) return;
 
+    uint32_t todayDate = (uint32_t)now.year() * 10000UL + now.month() * 100UL + now.day();
     int minuteOfDay = now.hour() * 60 + now.minute();
     if (minuteOfDay == _lastCheckedMinute) return;
     _lastCheckedMinute = minuteOfDay;
 
     for (const auto& e : _events) {
         if (!e.enabled) continue;
+        if (e.date != todayDate) continue;
         if (e.hour != now.hour() || e.minute != now.minute()) continue;
 
         if (e.type == Type::OPEN) {
-            Serial.printf("[Schedule] OPEN (id=%u) mode=%d\n", e.id, (int)e.mode);
             if (e.mode == Mode::LOW_PRESSURE)    _servo.setMode(30);
             if (e.mode == Mode::MEDIUM_PRESSURE) _servo.setMode(60);
             if (e.mode == Mode::HIGH_PRESSURE)   _servo.setMode(90);
@@ -50,7 +52,6 @@ void ScheduleManager::loop() {
                 _wateringEndMs = millis() + (e.duration * 60000UL);
             }
         } else {
-            Serial.printf("[Schedule] CLOSE (id=%u)\n", e.id);
             _servo.close();
             _activeEventId = 0;
         }
@@ -58,17 +59,18 @@ void ScheduleManager::loop() {
     }
 }
 
-bool ScheduleManager::add(uint8_t hour, uint8_t minute, uint16_t duration,
+bool ScheduleManager::add(uint32_t date, uint8_t hour, uint8_t minute, uint16_t duration,
                           const char* name, Mode mode, Type type) {
-    if (hour > 23 || minute > 59) return false;
+    if (date == 0 || hour > 23 || minute > 59) return false;
     if (_events.size() >= MAX_EVENTS) return false;
 
     for (const auto& e : _events) {
-        if (e.hour == hour && e.minute == minute && e.type == type) return false;
+        if (e.date == date && e.hour == hour && e.minute == minute && e.type == type) return false;
     }
 
     Event ev{};
     ev.id = _nextId();
+    ev.date = date;
     ev.hour = hour;
     ev.minute = minute;
     ev.duration = duration;
@@ -113,12 +115,14 @@ uint16_t ScheduleManager::_nextId() const {
     return maxId + 1;
 }
 
-String ScheduleManager::toJson() const {
+String ScheduleManager::toJson(uint32_t filterDate) const {
     JsonDocument doc;
     JsonArray arr = doc.to<JsonArray>();
     for (const auto& e : _events) {
+        if (filterDate != 0 && e.date != filterDate) continue;
         JsonObject o = arr.add<JsonObject>();
         o["id"]       = e.id;
+        o["date"]     = e.date;
         o["hour"]     = e.hour;
         o["minute"]   = e.minute;
         o["duration"] = e.duration;
@@ -133,8 +137,7 @@ String ScheduleManager::toJson() const {
 }
 
 bool ScheduleManager::_save() {
-    String json = toJson();
-    return _prefs.putString(NVS_KEY, json) > 0;
+    return _prefs.putString(NVS_KEY, toJson(0)) > 0;
 }
 
 void ScheduleManager::_load() {
@@ -145,15 +148,15 @@ void ScheduleManager::_load() {
     JsonDocument doc;
     if (deserializeJson(doc, json)) return;
 
-    JsonArray arr = doc.as<JsonArray>();
-    for (JsonObject o : arr) {
+    for (JsonObject o : doc.as<JsonArray>()) {
         Event e{};
-        e.id       = o["id"] | 0;
-        e.hour     = o["hour"] | 255;
-        e.minute   = o["minute"] | 255;
+        e.id       = o["id"]       | 0;
+        e.date     = o["date"]     | 0;
+        e.hour     = o["hour"]     | 255;
+        e.minute   = o["minute"]   | 255;
         e.duration = o["duration"] | 45;
         e.mode     = (Mode)(o["mode"] | 2);
-        e.enabled  = o["enabled"] | false;
+        e.enabled  = o["enabled"]  | false;
 
         String nameStr = o["name"] | "Полив";
         strncpy(e.name, nameStr.c_str(), sizeof(e.name) - 1);
@@ -164,7 +167,7 @@ void ScheduleManager::_load() {
         else if (t == "close") e.type = Type::CLOSE;
         else continue;
 
-        if (e.hour <= 23 && e.minute <= 59 && _events.size() < MAX_EVENTS) {
+        if (e.date > 0 && e.hour <= 23 && e.minute <= 59 && _events.size() < MAX_EVENTS) {
             _events.push_back(e);
         }
     }

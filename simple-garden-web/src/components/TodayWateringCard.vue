@@ -1,8 +1,11 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { useSchedule } from '@/composables/useSchedule'
+
+const { todayDay } = useSchedule()
 
 const stats = ref(null)
-const schedule = ref([])
+const scheduleToday = ref([])
 const error = ref(null)
 let timer = null
 
@@ -18,12 +21,10 @@ async function fetchStats() {
 
 async function fetchTodaySchedule() {
   try {
-    const today = new Date()
-    let day = today.getDay() - 1
-    if (day < 0) day = 6
+    const day = todayDay()
     const res = await fetch(`/api/schedule?day=${day}`)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    schedule.value = await res.json()
+    scheduleToday.value = await res.json()
   } catch (e) {
     console.error('Ошибка загрузки расписания:', e)
   }
@@ -37,16 +38,16 @@ function formatMinutes(minutes) {
 }
 
 const plannedMinutes = computed(() => {
-  return schedule.value
+  return scheduleToday.value
     .filter(e => e.type === 'open' && e.enabled)
     .reduce((sum, e) => sum + (e.duration || 0), 0)
 })
 
 const nextWatering = computed(() => {
-  if (!schedule.value.length) return 'Нет запланированных поливов'
+  if (!scheduleToday.value.length) return 'Нет запланированных поливов'
   const now = new Date()
   const currentMinutes = now.getHours() * 60 + now.getMinutes()
-  const upcoming = schedule.value
+  const upcoming = scheduleToday.value
     .filter(e => e.type === 'open' && e.enabled)
     .map(e => e.hour * 60 + e.minute)
     .filter(mins => mins > currentMinutes)
@@ -108,45 +109,12 @@ onUnmounted(() => {
   color: $sg-text-on-green;
   width: 100%;
 }
-
-.today-card__info {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
-}
-
-.today-card__label {
-  font-size: 12px;
-  line-height: 15px;
-  color: #D8E8DC;
-}
-
-.today-card__value {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-}
-
-.done {
-  font-size: 30px;
-  line-height: 36px;
-  letter-spacing: -1px;
-  color: $sg-text-on-green;
-}
-
-.planned {
-  font-size: 17px;
-  line-height: 21px;
-  color: $sg-text-on-green-soft;
-}
-
-.today-card__next {
-  font-size: 11px;
-  line-height: 13px;
-  color: #D8E8DC;
-}
-
+.today-card__info { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.today-card__label { font-size: 12px; line-height: 15px; color: #D8E8DC; }
+.today-card__value { display: flex; align-items: baseline; gap: 7px; }
+.done { font-size: 30px; line-height: 36px; letter-spacing: -1px; color: $sg-text-on-green; }
+.planned { font-size: 17px; line-height: 21px; color: $sg-text-on-green-soft; }
+.today-card__next { font-size: 11px; line-height: 13px; color: #D8E8DC; }
 .today-card__icon {
   width: 34px;
   height: 34px;
@@ -157,9 +125,5 @@ onUnmounted(() => {
   justify-content: center;
   flex-shrink: 0;
 }
-
-.today-card__error {
-  font-size: 12px;
-  color: #ffcccc;
-}
+.today-card__error { font-size: 12px; color: #ffcccc; }
 </style>
